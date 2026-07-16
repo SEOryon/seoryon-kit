@@ -1,0 +1,27 @@
+{
+  "name": "seoryon",
+  "owner": {
+    "name": "Amaury / SEOryon",
+    "url": "https://seoryon.com"
+  },
+  "metadata": {
+    "description": "SEOryon's free tools, packaged as Claude Code skills."
+  },
+  "plugins": [
+    {
+      "name": "seoryon-kit",
+      "source": "./",
+      "category": "marketing",
+      "description": "The SEO lead in your terminal. AI-search / GEO / content-quality auditing: the 27-signal GEO score behind score.seoryon.com, the 7-factor citability rubric behind cite.seoryon.com, a connected JSON-LD @graph generator, an AI-crawler robots.txt audit, and a check of what AI crawlers actually see when JavaScript never runs. Zero API keys, zero paid services.",
+      "tags": [
+        "seo",
+        "geo",
+        "ai-search",
+        "ai-citations",
+        "schema-markup",
+        "ai-crawlers",
+        "content-quality"
+      ]
+    }
+  ]
+}

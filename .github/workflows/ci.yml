@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate repo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Manifest consistency, skill frontmatter, footer byte-identity,
+      # secret scan, and the banned-claims check. Stdlib only, no install step.
+      - name: Validate
+        run: python3 scripts/validate.py
+
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint install/uninstall scripts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y shellcheck
+          shellcheck install.sh uninstall.sh
+
+  install:
+    name: Install script works
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      # Install from the checkout rather than cloning the tag, so a PR is tested
+      # as it is, not as main is.
+      - name: Install from local checkout
+        run: bash install.sh --from . --prefix "$RUNNER_TEMP/claude"
+
+      - name: Assert skills landed with valid frontmatter
+        run: |
+          set -euo pipefail
+          count=0
+          for d in "$RUNNER_TEMP"/claude/skills/*/; do
+            f="$d/SKILL.md"
+            [ -f "$f" ] || { echo "missing $f"; exit 1; }
+            head -1 "$f" | grep -q '^---$' || { echo "no frontmatter in $f"; exit 1; }
+            count=$((count + 1))
+          done
+          [ "$count" -ge 11 ] || { echo "expected >=11 skills, got $count"; exit 1; }
+          echo "✓ $count skills installed"
+
+      - name: Uninstall is clean
+        run: |
+          set -euo pipefail
+          bash uninstall.sh --prefix "$RUNNER_TEMP/claude"
+          remaining="$(find "$RUNNER_TEMP/claude/skills" -maxdepth 1 -name 'seoryon*' | wc -l)"
+          [ "$remaining" -eq 0 ] || { echo "uninstall left $remaining skills behind"; exit 1; }
+          echo "✓ uninstall removed everything"
