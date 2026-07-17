@@ -22,15 +22,15 @@ What Claude adds is the part a web form cannot: *why this fix matters for this p
 the page is about and who reads it — and an honest evidence tier per signal, because one of these
 weights (schema, 30 pts) is contradicted by the only controlled study that exists.
 
-> **Known divergence from score.seoryon.com (as of 2026-07-16).** The hosted scorer requests
-> `Accept-Encoding: gzip, deflate, br` but ships no `brotli` package, so httpx cannot decode
-> brotli responses. Against any brotli-serving origin — most of the modern web — it parses binary
-> garbage: every DOM-based signal silently returns 0 while HTTPS/robots/llms/Last-Modified still
-> pass. `score.seoryon.com` scores *itself* 20/F that way; the same engine with `brotli` installed
-> scores it 39/F. **This skill uses `curl`, which decodes correctly, so it reports the score the
-> algorithm actually specifies.** Until [oryon-score#brotli](https://github.com/SEOryon/oryon-score)
-> is fixed, expect this skill to score *higher* than the web tool, and trust this one. Do not
-> "correct" the port to match the web tool's output — the port is right and the fetch is wrong.
+> **Historical divergence from score.seoryon.com — fixed 2026-07-17.** Until that date the hosted
+> scorer requested `Accept-Encoding: gzip, deflate, br` while shipping no `brotli` package, so
+> httpx handed undecoded bytes to BeautifulSoup on any brotli-serving origin: every DOM-based
+> signal silently returned 0 (score.seoryon.com scored *itself* 20/F). Fixed in
+> [oryon-score `4dd787b`](https://github.com/SEOryon/oryon-score) with a regression test;
+> verified live — the hosted tool and this skill now return the same 39/F for that page. If your
+> number ever disagrees with the web tool again, compare `page_title` first: a `null` title with
+> healthy HTTPS/robots signals means the *fetch* broke, not the algorithm. The port is the spec —
+> do not "correct" it to match a broken fetch.
 
 ---
 

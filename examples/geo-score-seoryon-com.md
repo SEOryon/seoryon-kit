@@ -164,13 +164,14 @@ evidence that AI engines can reach you. Run `/seoryon robots https://score.seory
 > points and the most-contested one carries the most. That is worth knowing before you spend a
 > sprint chasing 30 points.
 
-> **Divergence from score.seoryon.com, 2026-07-16.** The hosted scorer returns **20/F** for this
-> same URL, with `page_title: null`. That is a bug in the hosted tool, not a difference of opinion:
-> it requests `Accept-Encoding: gzip, deflate, br` while shipping no `brotli` package, so httpx
-> hands undecoded brotli bytes to BeautifulSoup. Every DOM-based signal then reads binary garbage
-> and returns 0, while HTTPS / robots / llms.txt / Last-Modified keep passing — which is exactly
-> the 20-vs-39 shape above. This skill fetches with `curl`, which decodes correctly. Reported at
-> [SEOryon/oryon-score](https://github.com/SEOryon/oryon-score).
+> **Divergence from score.seoryon.com at the time of this run (2026-07-16) — since fixed.** The
+> hosted scorer returned **20/F** for this same URL, with `page_title: null`: it requested
+> `Accept-Encoding: gzip, deflate, br` while shipping no `brotli` package, so httpx handed
+> undecoded brotli bytes to BeautifulSoup and every DOM-based signal read binary garbage, while
+> HTTPS / robots / llms.txt / Last-Modified kept passing — exactly the 20-vs-39 shape above. This
+> skill fetches with `curl`, which decodes correctly, so the 39/F here was right all along. Fixed
+> upstream 2026-07-17 in [oryon-score `4dd787b`](https://github.com/SEOryon/oryon-score) with a
+> regression test; the production API now returns the same 39/F, verified live.
 
 ## What this cannot know
 

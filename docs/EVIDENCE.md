@@ -235,27 +235,32 @@ Found while porting SEOryon's own tools and running the commands against SEOryon
 Listed publicly, with reproductions, because a repo that hides its own bugs has no standing to lecture
 anyone about honesty. All verified 2026-07-16.
 
-### 🔴 score.seoryon.com scores almost every modern site as an empty page
+### ✅ FIXED 2026-07-17 — score.seoryon.com scored almost every modern site as an empty page
 
-**The hosted scorer requests brotli and cannot decode it.** `_fetch()` sends
-`Accept-Encoding: gzip, deflate, br`, but neither `requirements.txt` nor `pyproject.toml` includes
-`brotli`/`brotlicffi` — and httpx only decodes brotli when that package is present. Against any
-brotli-serving origin (Vercel, Cloudflare and Netlify all default to it) httpx hands undecoded bytes
-to BeautifulSoup, which parses binary garbage.
+**The hosted scorer requested brotli and could not decode it.** `_fetch()` sends
+`Accept-Encoding: gzip, deflate, br`, but neither `api/requirements.txt` nor `pyproject.toml`
+included `brotli`/`brotlicffi` — and httpx only decodes brotli when that package is present. Against
+any brotli-serving origin (Vercel, Cloudflare and Netlify all default to it) httpx handed undecoded
+bytes to BeautifulSoup, which parsed binary garbage.
 
-The signature: **every DOM-based signal silently returns 0** while the non-DOM signals (HTTPS,
-robots.txt, llms.txt, `Last-Modified`) keep passing. Reproduction — same engine, same URL, only the
-dependency differs:
+The signature: **every DOM-based signal silently returned 0** while the non-DOM signals (HTTPS,
+robots.txt, llms.txt, `Last-Modified`) kept passing. Reproduction — same engine, same URL, only the
+dependency differed:
 
 | | score | `page_title` | crawlability |
 |---|---|---|---|
-| without `brotli` (production today) | **20 / F** | `None` | 9/15 |
-| with `brotli` | **39 / F** | parsed correctly | **15/15** |
+| without `brotli` (production until 2026-07-17) | **20 / F** | `None` | 9/15 |
+| with `brotli` (production now) | **39 / F** | parsed correctly | **15/15** |
 
-`score.seoryon.com` scores *itself* 20/F this way. Fix: add `brotli` to the dependencies, or drop
-`br` from the `Accept-Encoding` header. `/seoryon geo` fetches with `curl`, which decodes correctly,
-so it reports what the algorithm actually specifies — expect it to score higher than the web tool
-until this is fixed.
+`score.seoryon.com` scored *itself* 20/F this way.
+
+**Fixed in [oryon-score `4dd787b`](https://github.com/SEOryon/oryon-score)**: `brotli>=1.1` added to
+`api/requirements.txt` and `pyproject.toml`, plus `tests/test_brotli.py` — a tripwire that fails if
+the backend is ever dropped, and an end-to-end test pushing genuinely br-compressed HTML through
+httpx's decode pipeline and `score_url`'s exact parse path. Verified live post-deploy
+(2026-07-17T11:29Z): the production `/api/score` now returns 39/F for score.seoryon.com with
+`page_title` parsed and crawlability 15/15, and 36/F for roi.seoryon.com (was 17/F, title null).
+`/seoryon geo` (curl-based) and the web tool now agree.
 
 ### 🟠 The llms.txt signal passes on files that do not exist
 
