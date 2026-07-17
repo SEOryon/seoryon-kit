@@ -154,12 +154,15 @@ SEO costs $2,917 per month on average.
 On average, agencies charge $3,209 per month, while freelancers charge $1,348.
 ```
 
-1. **"439 companies" is wrong — it's 439 *SEO service providers*.** The card string at
-   `web/app.js:174` reads *"Ahrefs' survey of 439 companies"*. It is a supply-side poll of people
-   **selling** SEO, not a survey of businesses **buying** it. That distinction matters for a card
-   whose entire job is telling a buyer what buying costs. `VERIFIED` — the source says so in one
-   line. This kit reproduces the tool's output faithfully above, then corrects it here rather than
-   laundering it.
+1. **"439 companies" was wrong — it's 439 *SEO service providers*.** At the time of this run the
+   card string at `web/app.js:174` read *"Ahrefs' survey of 439 companies"*. It is a supply-side
+   poll of people **selling** SEO, not a survey of businesses **buying** it. That distinction
+   matters for a card whose entire job is telling a buyer what buying costs. `VERIFIED` — the
+   source says so in one line.
+
+   **Fixed upstream on 2026-07-17**: roi.seoryon.com now reads *"poll of 439 SEO service
+   providers"* in all three locales, citation and link unchanged. This finding is kept as the
+   receipt — it is what the command caught, and the reason to run it.
 2. **The €1,000–€5,000 range is not in the Ahrefs article.** It's a pair of hardcoded constants
    (`AGENCY_LOW = 1000`, `AGENCY_HIGH = 5000`, `web/app.js:22-23`) printed directly above an Ahrefs
    citation, which reads as if Ahrefs produced the range. Ahrefs' own framing is *"$250 to $10,000

@@ -122,10 +122,11 @@ The agency range **carries its citation, visibly, every time**, as the result ca
 **Use that wording exactly.** The source says verbatim: *"We polled 439 SEO service providers."*
 That is a **supply-side** poll of people selling SEO — not a survey of companies buying it. The
 distinction matters on a card whose whole job is telling a buyer what buying costs, and sellers'
-list prices are not buyers' paid prices. roi.seoryon.com's live copy currently says "439 companies"
-([`web/app.js:13`](https://roi.seoryon.com)); it is a miscitation and this skill does not reproduce
-it. The figures are real; only the framing was wrong. Note the date too — pricing from Aug 2024 is
-not a 2026 quote.
+list prices are not buyers' paid prices. The figures are real; only the framing can go wrong.
+Note the date too — pricing from Aug 2024 is not a 2026 quote.
+
+(roi.seoryon.com said "439 companies" until 2026-07-17, when it was corrected to match the source
+in all three locales. If you see the old framing anywhere, it is stale.)
 
 Compare against the **LOW** end — never the high end, never the average. The conservative
 comparison is the honest one, and it is what the source does.

@@ -293,19 +293,22 @@ Separately, `app.seoryon.com/robots.txt` returns 3,347 bytes of `text/plain` con
 managed robots block **with the entire `index.html` appended** — the SPA catch-all serving
 `index.html` for the missing route, with Cloudflare prepending to it.
 
-### 🟡 The ROI calculator miscites its own source
+### ✅ The ROI calculator miscited its own source — fixed 2026-07-17
 
-roi.seoryon.com describes [Ahrefs' SEO pricing data](https://ahrefs.com/blog/seo-pricing/) as a
-"survey of 439 companies" ([`web/app.js:13`](https://roi.seoryon.com), and twice more in the FAQ).
-The article says verbatim: **"We polled 439 SEO service providers."**
+roi.seoryon.com described [Ahrefs' SEO pricing data](https://ahrefs.com/blog/seo-pricing/) as a
+"survey of 439 companies", in the cited-range card, the method note, and the FAQ. The article says
+verbatim: **"We polled 439 SEO service providers."**
 
 That is a *supply-side* poll of people selling SEO, not a survey of companies buying it — on a card
 whose entire job is telling a buyer what buying costs. Sellers' list prices are not buyers' paid
-prices. The figures are real and the citation is linked; only the framing is wrong. The date is worth
-carrying too: the post is from August 2024, not 2026. `/seoryon roi` uses the accurate wording.
+prices. The figures were always real and the citation was always linked; only the framing was wrong.
 
-Ironic placement: the same FAQ says *"We'd rather use a real, cited figure than invent a scary one."*
-The instinct is right — it just needs the label to match the source.
+**Corrected on 2026-07-17** across EN/DE/FR, with the citation and link unchanged, plus an added
+clause noting it is what providers say they charge rather than what buyers report paying. The post's
+date is worth carrying too: August 2024, not 2026. `/seoryon roi` uses the accurate wording.
+
+Ironic placement, while it lasted: the same FAQ says *"We'd rather use a real, cited figure than
+invent a scary one."* The instinct was right — the label just needed to match the source.
 
 ### 🟡 Ported quirks — documented, not fixed
 
