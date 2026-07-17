@@ -1,14 +1,16 @@
 # Commands reference
 
-Every seoryon-kit command starts with `/seoryon` followed by a subcommand.
+Every seoryon-kit command runs the `seoryon` skill set — as `/seoryon:<sub>` when installed as a
+plugin, or `/seoryon <sub>` via the install script (see the form note below).
 
-> **Which prefix do I type?** It depends how you installed.
-> - **Install script** → `/seoryon geo <url>` (skills land in `~/.claude/skills/`, unnamespaced)
-> - **Plugin** → `/seoryon-kit:seoryon geo <url>` (Claude Code namespaces plugin skills as
->   `plugin:skill`)
+> **Which form do I type?** It depends how you installed.
+> - **Plugin** → `/seoryon:geo <url>` — each command is its own skill, namespaced as `plugin:skill`.
+> - **Install script** → `/seoryon geo <url>` via the orchestrator, plus `/seoryon-geo <url>`
+>   aliases. (Personal skills aren't namespaced, so the script prefixes them rather than publishing
+>   bare `/geo` and `/meta` into your global command namespace.)
 >
-> This page uses the short form. If you installed as a plugin, prefix accordingly — or just type
-> `/seoryon` and let autocomplete finish it.
+> This page uses the `/seoryon geo` form. Same skills, same output, either way — type `/seoryon`
+> and let autocomplete finish it.
 
 | Command | Does |
 |---|---|
@@ -39,6 +41,7 @@ Score a URL for AI-search readiness on 27 deterministic signals, then explain wh
 
 **What it does:**
 1. Refuses non-public targets, then fetches the page, `/robots.txt` and `/llms.txt` with `curl`
+   (plus a soft-404 control probe, so an SPA fallback page can't pass as a real `llms.txt`)
 2. Scores 27 signals across 5 buckets — schema & structure 30, content format 25, authority 20,
    crawlability 15, freshness 10 — using the [oryon-score](https://github.com/SEOryon/oryon-score)
    algorithm
@@ -53,11 +56,11 @@ Score a URL for AI-search readiness on 27 deterministic signals, then explain wh
 you're cited today. It's one blended number, and ChatGPT/Perplexity overlap only ~11% on cited
 domains. See [EVIDENCE.md](EVIDENCE.md).
 
-**Known divergence:** the hosted scorer at score.seoryon.com currently under-reports against
-brotli-serving origins (it requests `br` but ships no `brotli` package, so it parses undecoded
-bytes and every DOM signal reads 0). This command uses `curl`, which decodes correctly, so it
-reports what the algorithm actually specifies. Expect it to score higher than the web tool until
-that's fixed — trust this one.
+**Parity:** tracks [oryon-score 0.3.1](https://github.com/SEOryon/oryon-score) (deployed
+2026-07-17). Three upstream bugs this kit found are fixed there, so the hosted tool and this command
+now agree: the brotli decode failure that made every DOM signal read 0 on brotli origins, the
+llms.txt check that passed on SPA fallback pages, and a named-author signal that read prose
+containing "by" as a byline. See [EVIDENCE.md](EVIDENCE.md#known-upstream-issues).
 
 **Example output:** [`examples/geo-score-seoryon-com.md`](../examples/geo-score-seoryon-com.md)
 
@@ -167,7 +170,7 @@ it isn't required. It's a dev-docs channel for IDE agents, not a search signal.
 
 ## `/seoryon render <url>`
 
-What AI crawlers actually see — because none of the major ones run JavaScript.
+What AI crawlers actually see — because the non-Google ones don't run JavaScript.
 
 **Example:**
 ```
@@ -186,8 +189,13 @@ What AI crawlers actually see — because none of the major ones run JavaScript.
 **Output:** byte/word comparison table, the verdict, the actual text a crawler receives, the named
 file(s), the fix.
 
+**The nuance it never collapses:** Google's AI surfaces (AI Overviews, AI Mode) are fed by
+Googlebot, which **does** render JavaScript. So a client-rendered page can be invisible to ChatGPT
+and Perplexity while Google sees it fine. The finding names the engines; it never says "invisible
+to AI".
+
 **Honest limits:** one-sided. Content present in raw HTML is definitely visible; content absent is
-definitely invisible. It cannot verify how a crawler chunks or weights what it gets, and a 200 with
+definitely invisible to the crawlers that don't render. It cannot verify how a crawler chunks or weights what it gets, and a 200 with
 content is not a promise of citation. Crawler JS behaviour is inferred from published crawler-log
 studies, not observed live.
 

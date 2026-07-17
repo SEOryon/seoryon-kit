@@ -1,6 +1,6 @@
 {
-  "name": "seoryon-kit",
-  "displayName": "SEOryon Kit",
+  "name": "seoryon",
+  "displayName": "SEOryon",
   "version": "0.1.0",
   "description": "The SEO lead in your terminal. AI-search / GEO / content-quality auditing for Claude Code: the 27-signal GEO score behind score.seoryon.com, the 7-factor citability rubric behind cite.seoryon.com, a connected JSON-LD @graph generator, an AI-crawler robots.txt audit, and a check of what AI crawlers actually see when JavaScript never runs. Zero API keys, zero paid services. Every finding carries an evidence tier and a primary source.",
   "author": {

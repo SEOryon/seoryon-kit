@@ -3,6 +3,11 @@
 Real output, run 2026-07-16. Target: SEOryon's own category — the exact phrase its free scorer sells.
 SEOryon appears in **0 of 8**. That result is why this example ships.
 
+> **Corrected 2026-07-17.** This report stated the `seoryon.com` apex was down. It has recovered; the
+> claim is re-verified and rewritten below. The search data is untouched and remains an n=1-per-query
+> sample taken 2026-07-16 — every timestamp on it still reads 2026-07-16, because it was not re-run.
+> The 0 of 8 stands.
+
 ```
   SEOryon  ·  AI search readiness score  ·  2026-07-16T20:47Z
   14 verified · 3 correlational · 4 heuristic
@@ -135,21 +140,48 @@ Query 4 deserves a note. `GEO audit tool pricing comparison` returned ten domain
 sell a GEO tool**, and the #1 result is a pricing listicle published by one of the priced vendors.
 There is no disinterested party in that result set at all.
 
-**The obvious excuse, checked and mostly withdrawn.** `VERIFIED`, curl at 2026-07-16T20:51Z:
+**The obvious excuse, checked at the time and now fully withdrawn.** `VERIFIED`, curl at
+2026-07-16T20:51Z — the state of the two hosts *while the eight queries above ran*:
 
 ```
 https://seoryon.com        → 522   (Cloudflare, origin unreachable; edge IP 188.114.96.2)
 https://score.seoryon.com  → 200
 ```
 
-The apex is down. **The product page that answers these exact queries is up and serving.**
-`score.seoryon.com` returns 200 and is the free AI search readiness scorer — it is the direct
-counterpart to semrush.com's checker at position 1 of query 5, and it did not surface in any of the
-eight sets. So a dead apex does not explain the 0 of 8; a live, reachable, on-topic page failed to
-appear on its own category terms. The 522 is still worth fixing and it may cost domain-level entity
-signal — but it is not the reason, and reporting it as the reason would be the flattering read rather
-than the true one. What this audit still cannot separate: "never indexed" from "indexed and
-outranked." Route: `/seoryon render https://score.seoryon.com`.
+**The product page that answers these exact queries was up and serving.** `score.seoryon.com`
+returned 200 and is the free AI search readiness scorer — it is the direct counterpart to
+semrush.com's checker at position 1 of query 5, and it did not surface in any of the eight sets. So a
+dead apex did not explain the 0 of 8; a live, reachable, on-topic page failed to appear on its own
+category terms. Reporting the 522 as the reason would have been the flattering read rather than the
+true one.
+
+**The apex has since recovered.** `VERIFIED`, re-checked 2026-07-17 at 14:37Z and again at 14:50Z — a
+different day from the search data above, and deliberately not folded into it:
+
+```
+https://seoryon.com      → 200   (server: Vercel)
+https://www.seoryon.com  → 308 → https://seoryon.com/
+```
+
+Both checks returned 200. Between them the origin shipped a deploy — the body moved 521,077 → 532,065
+bytes and the `<title>` dropped its ` | SEOryon` suffix — so read any exact byte count here as a
+timestamp, not a constant. What reproduces on your machine: the apex serves 200, and `www` redirects
+**to** it rather than the other way round.
+
+That retires the one hedge this section carried on 2026-07-16 — *"the 522 is still worth fixing and it
+may cost domain-level entity signal."* There is no outage left to fix, and none left to blame.
+
+**What the recovery does and does not do to the 0 of 8.** It does not re-measure it. The eight queries
+ran at 2026-07-16T20:47Z, while the apex was still 522, and this correction did not re-run them — so
+nothing here claims *"the apex serves 200 and SEOryon still doesn't surface."* That is two timestamps,
+not one observation, and welding them into one is the exact misattribution this kit exists to refuse.
+What the recovery does is remove the last thing anyone can point at: the argument was never
+load-bearing on the apex — it rested on `score.seoryon.com` being up, on-topic, and absent anyway — so
+the excuse was already withdrawn on its own terms, and now there is not even an outage to offer. What
+this audit still cannot separate: "never indexed" from "indexed and outranked." Route:
+`/seoryon render https://score.seoryon.com`. What the recovery *does* create is a clean re-run: the
+same eight queries against a live apex, diffed against the domain list above. Until that runs, the
+0 of 8 stands exactly as sampled — no stronger, no weaker, and no longer hedged.
 
 ### Why they own it
 
@@ -246,8 +278,9 @@ being cited by any AI engine. See "What this cannot know."
   at any price. An AI Overview that describes the product without linking it produces zero data,
   anywhere. No publisher console exists for ChatGPT, Claude, or Perplexity.
 - **Why 0 of 8 — never indexed, or indexed and outranked.** Both produce an identical empty result set
-  here. The apex 522 is ruled out as the explanation (score.seoryon.com served 200 throughout), which
-  narrows the question without answering it. Server logs answer it; this audit can't.
+  here. The apex 522 was ruled out as the explanation (score.seoryon.com served 200 throughout, and the
+  apex itself has since recovered — 200 on 2026-07-17), which narrows the question without answering
+  it. Server logs answer it; this audit can't.
 - **Whether any of this is stable.** Re-run it and you may get a different set. Personalization,
   memory, sampling temperature, geography, and per-session retrieval all move the result. n=1 at
   2026-07-16T20:47Z.

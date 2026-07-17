@@ -448,8 +448,9 @@ Secondary fetches, chasing citations (not part of n): `semrush.com/blog/ai-seo-s
   measure" may mean nobody wants it — and given the transactional intent, that is a live
   possibility, not a rhetorical hedge. I can see the subtopic is uncovered. I cannot see whether it
   is worth covering. The honest test is cheap: ship it attached to a working scorer, not alone.
-- **What these pages look like after JavaScript runs.** I read raw HTML — which is what every major
-  AI crawler except Gemini actually receives. #8's headings may exist visually; they do not exist in
+- **What these pages look like after JavaScript runs.** I read raw HTML — which is what the
+  non-Google AI crawlers actually receive (Google's AI surfaces render it via Googlebot). #8's
+  headings may exist visually; they do not exist in
   the markup. If getcito renders the 78% client-side, my broken-citation finding is about what a
   reader with curl can verify, not about what the page displays.
 - **Whether any of these tools' scores are wrong.** I verified that **none of them shows its work**.

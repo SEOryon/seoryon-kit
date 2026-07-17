@@ -1,5 +1,5 @@
 ---
-name: seoryon-roi
+name: roi
 description: >
   Six SEO and AI-search money calculators, run conversationally over numbers the user
   supplies: SEO ROI (visitors needed for a revenue goal, or what current search traffic is

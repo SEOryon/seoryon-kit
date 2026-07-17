@@ -47,26 +47,29 @@ points, and explaining exactly why. That's the deal.
 
 ```
 /plugin marketplace add SEOryon/seoryon-kit
-/plugin install seoryon-kit@seoryon
+/plugin install seoryon@seoryon
 ```
 
-Then: `/seoryon-kit:seoryon geo https://example.com`
+Then every command is its own: `/seoryon:geo https://example.com` · `/seoryon:review draft.mdx` ·
+`/seoryon:robots https://example.com`
 
-**Option 2 — install script** (gives you the shorter `/seoryon` prefix):
+**Option 2 — install script** (gives you the `/seoryon <subcommand>` form):
 
 ```bash
 git clone --depth 1 https://github.com/SEOryon/seoryon-kit.git
 cd seoryon-kit
-less install.sh          # read it first — it's ~170 lines, that's the point
+less install.sh          # read it first — it's ~210 lines, that's the point
 bash install.sh
 ```
 
 Then: `/seoryon geo https://example.com`
 
-> **Why the two prefixes?** Claude Code namespaces *plugin* skills as `plugin:skill`, so the plugin
-> path gives you `/seoryon-kit:seoryon`. The script copies skills to `~/.claude/skills/`, which are
-> unnamespaced, so you get `/seoryon`. Same skills either way — type `/seoryon` and let autocomplete
-> finish it. This README uses the short form.
+> **Why two shapes?** Claude Code namespaces *plugin* skills as `plugin:skill`, so the plugin path
+> gives you `/seoryon:geo` — one command per skill, with autocomplete. The script copies skills into
+> `~/.claude/skills/`, where names are **not** namespaced; publishing bare `/geo`, `/meta` and
+> `/links` into your global command namespace would be rude, so the script installs the `seoryon`
+> orchestrator (giving `/seoryon geo …`) plus prefixed `/seoryon-geo`-style aliases. Same skills,
+> same output, either way. CI verifies both paths on every push.
 
 We don't ship a `curl … | bash` one-liner. Downloading and executing remote code without reading it
 is the thing every security guide tells you not to do, and we're not going to be the exception in
@@ -84,7 +87,10 @@ anywhere.
 ```
 
 **Run `render` first.** A perfect GEO score on a page that GPTBot receives as an empty
-`<div id="root">` is worth exactly nothing — and no major AI crawler runs JavaScript.
+`<div id="root">` is worth exactly nothing — and the non-Google AI crawlers don't run JavaScript.
+(Google's AI surfaces are the exception: they're fed by Googlebot, which does render. So a
+client-rendered page can be invisible to ChatGPT and Perplexity while Google sees it fine —
+`render` names the engines instead of collapsing them.)
 
 ## Commands
 
@@ -115,14 +121,14 @@ Real run, unedited, on SEOryon's own scorer — which scores itself an F.
   SEOryon GEO Readiness  ·  oryon-score algorithm
   https://score.seoryon.com/
   Free AI search readiness score · GEO audit for any URL · SEOryon
-  Fetched 2026-07-16T20:43:48Z · 1 verified · 7 correlational · 16 heuristic · 3 contested
+  Fetched 2026-07-17T14:37:52Z · 1 verified · 7 correlational · 16 heuristic · 3 contested
 
-  39/100  ·  Grade F
+  34/100  ·  Grade F
 
   By bucket
     Schema Structure       ███░░░░░░░░░░░░░░░░░░░░░   4.0/30
     Content Format         ██████████░░░░░░░░░░░░░░  10.0/25
-    Authority              ███████░░░░░░░░░░░░░░░░░   6.0/20
+    Authority              █░░░░░░░░░░░░░░░░░░░░░░░   1.0/20
     Crawlability           ████████████████████████  15.0/15
     Freshness              ██████████░░░░░░░░░░░░░░   4.0/10
 
@@ -179,8 +185,11 @@ work at scale, Screaming Frog is purpose-built and this doesn't try to replace i
 ## Requirements
 
 - [Claude Code](https://claude.com/claude-code) (built with v2.1.183)
-- `curl` and `git` — that's it
-- No API keys, no accounts, no Python, no Node, no build step
+- `curl` and `git` for everything
+- `python3` for one step of `render` (raw-HTML→text extraction) and `node` for `review`'s
+  citability score (the JS port of cite.seoryon.com) — both ship with macOS and are standard on
+  Linux; the other eight commands need neither
+- No API keys, no accounts, no paid services, no build step
 
 `curl` is required rather than preferred: Claude Code's web fetch converts pages to markdown, which
 destroys `og:` tags, JSON-LD, `<dl>` and `<table>` — 8 of the 27 signals read exactly those. It's
@@ -193,7 +202,7 @@ means optional — nothing is gated behind it.
 
 ```bash
 bash uninstall.sh          # if you used the install script
-/plugin uninstall seoryon-kit    # if you used the plugin
+/plugin uninstall seoryon         # if you used the plugin
 ```
 
 The uninstaller enumerates by glob, so it cleans up skills added in later releases too.
@@ -210,9 +219,17 @@ The uninstaller enumerates by glob, so it cleans up skills added in later releas
 
 **Fidelity is the contract**, including the quirks — a port that disagrees with its source is a bug
 even when the port is more sensible. Ported oddities are documented, not silently fixed. The one
-exception is justification copy, which is corrected where the source's claim isn't supported. Both
-[`docs/EVIDENCE.md`](docs/EVIDENCE.md) and the skills say so out loud, and list the upstream bugs we
-found while porting — including a live one in our own hosted scorer.
+exception is justification copy, which is corrected where the source's claim isn't supported.
+
+Porting it this carefully found three real bugs in our own hosted scorer, all since fixed and
+deployed: a missing `brotli` dependency that made every DOM-based signal read zero against most of
+the modern web — score.seoryon.com was grading *itself* 20/F (0.3.0); an `llms.txt` check that
+passed on any SPA's fallback page, including our own (0.3.0); and a named-author signal that scored
+prose containing the word "by" as a byline, so both scorer pages passed 5/5 for authors they don't
+have (0.3.1). All three are written up with reproductions and live receipts in
+[`docs/EVIDENCE.md`](docs/EVIDENCE.md#known-upstream-issues).
+That section exists because a repo that hides its own bugs has no standing to lecture anyone about
+honesty.
 
 ## Contributing
 

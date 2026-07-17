@@ -44,7 +44,7 @@ Environment:
   SEORYON_TAG      Same as --tag
 
 Installs to:  <prefix>/skills/seoryon*/
-Uninstall:    bash uninstall.sh   (or /plugin uninstall seoryon-kit)
+Uninstall:    bash uninstall.sh   (or /plugin uninstall seoryon)
 EOF
 }
 
@@ -96,13 +96,34 @@ fetch() {
     SRC="${TEMP_DIR}/seoryon-kit"
 }
 
+# Personal skills in ~/.claude/skills/ are NOT namespaced — the directory name IS
+# the slash command. The repo names sub-skills `geo`, `review`, `meta`... because a
+# PLUGIN install namespaces them (`/seoryon:geo`), but copying those names here
+# verbatim would publish `/geo`, `/meta`, `/links`, `/brief` into the user's global
+# command namespace and collide with anything else they own.
+#
+# So the script install renames sub-skills to `seoryon-*` (directory AND the
+# frontmatter `name:`, which must match). The `seoryon` orchestrator ships as-is,
+# which is what preserves the bare `/seoryon geo <url>` invocation.
+#
+#   plugin install:  /seoryon:geo <url>
+#   script install:  /seoryon geo <url>   (orchestrator)  ·  /seoryon-geo <url>
+#
+# CI (.github/workflows/ci.yml) asserts both paths.
+installed_name() {
+    case "$1" in
+        seoryon) printf 'seoryon' ;;
+        *) printf 'seoryon-%s' "$1" ;;
+    esac
+}
+
 install_files() {
     local target="${PREFIX}/skills"
 
     if [ "${DRY_RUN}" = "1" ]; then
         log "[dry-run] would remove stale: ${target}/seoryon*/"
         for d in "${SRC}"/skills/*/; do
-            log "[dry-run] would install: ${target}/$(basename "${d}")"
+            log "[dry-run] would install: ${target}/$(installed_name "$(basename "${d}")")"
         done
         return 0
     fi
@@ -119,11 +140,21 @@ install_files() {
 
     log "Installing skills..."
     for d in "${SRC}"/skills/*/; do
-        local name
-        name="$(basename "${d}")"
-        mkdir -p "${target}/${name}"
-        cp -R "${d}." "${target}/${name}/"
-        log "  ${name}"
+        local src_name dest_name
+        src_name="$(basename "${d}")"
+        dest_name="$(installed_name "${src_name}")"
+        mkdir -p "${target}/${dest_name}"
+        cp -R "${d}." "${target}/${dest_name}/"
+        if [ "${src_name}" != "${dest_name}" ]; then
+            # Frontmatter `name:` must equal the directory name or the skill
+            # will not resolve. Rewrite the first `name:` line only.
+            awk -v new="${dest_name}" '
+                !done && /^name: / { sub(/^name: .*/, "name: " new); done = 1 }
+                { print }
+            ' "${target}/${dest_name}/SKILL.md" > "${target}/${dest_name}/SKILL.md.tmp" \
+                && mv "${target}/${dest_name}/SKILL.md.tmp" "${target}/${dest_name}/SKILL.md"
+        fi
+        log "  ${dest_name}"
     done
 
     printf '%s\n' "${TAG}" > "${target}/seoryon/.version"
@@ -132,16 +163,20 @@ install_files() {
 verify_install() {
     [ "${DRY_RUN}" = "1" ] && return 0
     local target="${PREFIX}/skills"
-    local expected count=0
+    local expected dest_name count=0
     for d in "${SRC}"/skills/*/; do
-        expected="${target}/$(basename "${d}")/SKILL.md"
+        dest_name="$(installed_name "$(basename "${d}")")"
+        expected="${target}/${dest_name}/SKILL.md"
         [ -f "${expected}" ] || die "verification failed: ${expected} did not land. Nothing was claimed installed."
         head -1 "${expected}" | grep -q '^---$' \
             || die "verification failed: ${expected} has no frontmatter."
+        # The rename is load-bearing: a name/dir mismatch silently breaks the skill.
+        grep -q "^name: ${dest_name}$" "${expected}" \
+            || die "verification failed: ${expected} frontmatter name does not match '${dest_name}'."
         count=$((count + 1))
     done
     [ "${count}" -gt 0 ] || die "verification failed: no skills were installed."
-    log "Verified ${count} skills."
+    log "Verified ${count} skills (orchestrator + $((count - 1)) sub-skills)."
 }
 
 summary() {

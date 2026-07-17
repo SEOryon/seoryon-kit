@@ -5,6 +5,13 @@ graded F, re-run through the schema command. `/seoryon geo` reported "no Article
 schema", "no Breadcrumb schema" and read as *this page has no structured data*. It has structured
 data. It ships one block, and the block already picked the right type.
 
+> **Corrected 2026-07-17.** Finding 2 reported `creator.url` → `https://seoryon.com` as pointing at a
+> dead host. The host has recovered; the finding is re-verified and rewritten as resolved rather than
+> deleted, because the markup decision it drove still stands. The JSON-LD block below was re-fetched
+> the same day (score.seoryon.com was redeployed for an unrelated llms.txt fix): it is unchanged —
+> still one block at byte offset 2,168, still 551 bytes, every key, value and `creator.url` exactly as
+> documented here.
+
 ```
 Schema — https://score.seoryon.com/
 Fetched 2026-07-16T20:47:23Z · HTTP 200 · 24,652 bytes · 1 JSON-LD block
@@ -39,7 +46,7 @@ cannot test whether schema helps a page get discovered in the first place. A rea
 
 | Block | @type | Offset | Bytes | Status | Issue |
 |-------|-------|--------|-------|--------|-------|
-| 1 | `SoftwareApplication` (+ nested `Offer`, `Organization`) | 2,168 | 551 | ⚠️ valid, not eligible | Missing the required rating-or-review; no `@id`; two values not on the page; `creator.url` is dead |
+| 1 | `SoftwareApplication` (+ nested `Offer`, `Organization`) | 2,168 | 551 | ⚠️ valid, not eligible | Missing the required rating-or-review; no `@id`; two values not on the page |
 
 This is the whole of it, verbatim, bytes 2203–2754:
 
@@ -92,17 +99,27 @@ that is what stays. Being right beats being scored: the correct type here scores
 - **Why:** rating-or-review is required for the feature, not recommended.
   [Software App](https://developers.google.com/search/docs/appearance/structured-data/software-app)
 
-### 2. Warn · `VERIFIED` — `creator.url` points at a host that is down
+### 2. Resolved · `VERIFIED` — `creator.url` pointed at a host that was down. It is up.
 
 - **Location:** block 1, `creator.url` → `https://seoryon.com`
-- **Evidence:** `curl -sL --max-time 20 -o /dev/null -w "%{http_code}" https://seoryon.com` →
-  **`522`** at 2026-07-16T20:48Z. Cloudflare origin connection timed out.
-- **Fix:** none to the markup — fix the host. The `@id` in the graph below is
-  `https://score.seoryon.com/#organization`, which is stable regardless, but `Organization.url` still
-  names `seoryon.com` because that *is* the organisation's home. Rewriting it to the subdomain to dodge
-  an outage would misidentify the entity.
-- **Why:** `Organization` is the node knowledge-graph linkage resolves against. A dead canonical URL is
-  the one thing in this report that damages entity resolution — the honest half of the case for schema.
+- **Evidence, 2026-07-16:** `curl -sL --max-time 20 -o /dev/null -w "%{http_code}" https://seoryon.com`
+  → **`522`** at 2026-07-16T20:48Z. Cloudflare origin connection timed out.
+- **Evidence, 2026-07-17:** the same command → **`200`**, confirmed at 14:37Z and again at 14:50Z. The
+  apex serves an HTML homepage (`server: Vercel`, title beginning `SEOryon, Your Organic Growth
+  Engine`) and `https://www.seoryon.com` 308-redirects *to* it. The origin is redeploying actively —
+  body size and the exact `<title>` suffix both moved between the two checks — so what is stable and
+  reproducible is the status, not any byte count. **The warning is void: the URL in the markup
+  resolves.** Not downgraded, not softened — withdrawn.
+- **Fix:** none, and there never was one *to the markup*. The host was the defect and the host is
+  fixed. The `@id` in the graph below is `https://score.seoryon.com/#organization`, which was stable
+  throughout, and `Organization.url` still names `seoryon.com` because that *is* the organisation's
+  home.
+- **Why this stays in the report instead of being deleted:** the decision it drove is still live in the
+  graph below. Rewriting `Organization.url` to the subdomain to dodge the outage would have
+  misidentified the entity — and would now have to be rewritten back. `Organization` is the node
+  knowledge-graph linkage resolves against, and it names the apex on entity grounds, not availability
+  grounds. A dead canonical URL *would* be the one thing in this report that damages entity resolution
+  — the honest half of the case for schema. As of 2026-07-17 there isn't one.
 
 ### 3. Warn · `VERIFIED` — `name` is not printed anywhere on the page
 
@@ -132,8 +149,11 @@ that is what stays. Being right beats being scored: the correct type here scores
 - **Evidence:** zero `<time>` elements. No `datePublished`, no `dateModified`, no visible "Last updated".
   The two hits for `byline` (offsets 10,347 and 11,611) are **body copy about bylines** — *"a real author
   byline"* in a paragraph explaining the Authority bucket. There is no byline. Worth saying plainly:
-  `/seoryon geo` scored **"named byline"** as *passing* on this page. That pass is an artifact of matching
-  the word `byline` in prose about bylines. The page has no author.
+  `/seoryon geo` **used to score "named byline" as passing** on this page — not even off the word `byline`,
+  but off the old rule matching a lowercased `by [a-z]+ [a-z]+` anywhere in the first 3000 characters
+  (here, *"…if you block them — by accident or default…"*). It never checked for an author. oryon-score
+  0.3.1 (`b729858`) fixed it: the signal now fails closed and scores **0/5** here, correctly. The page
+  still has no author.
 - **Fix:** two explicit TODOs, deliberately **not** in the graph below:
   - `TODO(owner): no author is printed on the page. Add a real byline first, then add "author".`
   - `TODO(owner): no date is printed on the page. The HTTP Last-Modified header says` **`Wed, 08 Jul 2026 08:20:56 GMT`** `(verified, fetched 2026-07-16). That is a server/build timestamp, not an editorial date, and it is invisible to a reader. Render a real "Last updated" date, then add "dateModified": "2026-07-08".`

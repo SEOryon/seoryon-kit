@@ -1,5 +1,5 @@
 ---
-name: seoryon-links
+name: links
 description: >
   Builds the internal link graph of a local content repo from the filesystem alone —
   no crawl, no network, no rate limit. Finds broken internal links, orphans, dead ends,

@@ -235,8 +235,9 @@ and does nothing.
   90. That is not hypothetical here: the three stats at `index.html:211–220` passed through the scorer
   as `data` signal without anyone checking them, and `+180%` made the page *more* citable by the
   rubric's arithmetic.
-- **What the page looks like after JavaScript runs.** I scored the raw HTML — which is what every
-  major AI crawler except Gemini actually receives. `app.js` injects FAQPage JSON-LD and swaps copy
+- **What the page looks like after JavaScript runs.** I scored the raw HTML — which is what the
+  non-Google AI crawlers actually receive (Google's AI surfaces render it via Googlebot). `app.js`
+  injects FAQPage JSON-LD and swaps copy
   via `data-i18n`; none of that is in what I scored. Run `/seoryon render https://score.seoryon.com`.
 - **The DE and FR versions.** `hreflang` advertises `?lang=de` and `?lang=fr`, both served by the same
   `data-i18n` swap. I scored EN only, and `read` would use the length formula, not Flesch.

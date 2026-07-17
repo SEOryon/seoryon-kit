@@ -24,8 +24,36 @@ actually know about why this matters?
 | Canonical URL | 2 | `<link rel="canonical">` exists **and** has non-empty `href` | 2 / 0 | Add `<link rel="canonical" href="...">` to lock this page's canonical URL. | HEURISTIC — Google dedup docs |
 | Mobile viewport | 2 | `<meta name="viewport">` with non-empty `content` | 2 / 0 | Add `<meta name="viewport" content="width=device-width, initial-scale=1">`. | HEURISTIC — mobile-first indexing |
 | Open Graph tags | 2 | **>= 3** `<meta property="og:*">` | 2 / 0 | Add og:title, og:description, og:image, og:url. | HEURISTIC ⚑ — no AI vendor documents og: consumption; the real payoff is link previews. Source claims "AI summarizers lift them" — unsupported, dropped. |
-| llms.txt file | 3 | `GET /llms.txt` -> 200 **and** body length **> 50** | 3 / 0 | Add `/llms.txt` **only if** you ship dev docs an IDE agent would read. | **CONTESTED** ⚑ — Ahrefs, 137k sites: 97% got zero AI-bot traffic. Mueller: "speculative". Google 2026-06-15: not required for Search. Scored 3 for parity; do not imply its absence costs visibility. |
+| llms.txt file | 3 | `GET /llms.txt` -> 200, body **> 50** bytes, **text (not HTML)**, **and** verified against a soft-404 control probe — see below | 3 / 0 | Add `/llms.txt` **only if** you ship dev docs an IDE agent would read. | **CONTESTED** ⚑ — Ahrefs, 137k sites: 97% got zero AI-bot traffic. Mueller: "speculative". Google 2026-06-15: not required for Search. Scored 3 for parity; do not imply its absence costs visibility. |
 | Robots allows AI crawlers | 4 | no matched bot has `Disallow: /` | `max(0, 4 - len(blocked))` | Remove the `Disallow: /` for: `<bots>` — unless intentional. | VERIFIED (observation) ⚑ — but the list is stale; see below. |
+
+**llms.txt mechanics — rewritten in oryon-score 0.3.0 (2026-07-17), port these exactly.**
+The old rule was `200 AND len > 50`, which passed on any SPA host whose catch-all rewrite serves
+`index.html` for missing paths — the tool awarded itself 3/3 for a file that never existed. Three
+gates now, and **every ambiguity fails closed** (no credit):
+
+1. **200 + body > 50 bytes.** Otherwise "No /llms.txt found."
+2. **Text, not markup.** `content-type` must be `text/*` (absent is allowed) and never
+   `text/html`; the body must not open with `<` after stripping BOM/whitespace/form-feed. A real
+   llms.txt is markdown and opens with `# `. A body merely *mentioning* `<html>` mid-text passes
+   this gate — the sniff is starts-with only.
+3. **Soft-404 control probe.** Fetch `/oryon-soft404-probe-do-not-create.txt` at the same origin
+   (single hop, no redirect following) and read the verdict:
+
+| Probe result | Verdict | Why |
+|---|---|---|
+| **404 / 410** | **PASS 3/3** | The site genuinely 404s unknown paths, so the llms.txt is real |
+| **3xx**, and `/llms.txt` was served **without** redirects | **PASS 3/3** | Distinct handler classes: the catch-all redirects, the file answers directly |
+| **3xx**, but `/llms.txt` itself arrived **via** redirects | **0/3** | Same handler class — indistinguishable |
+| **2xx, HTML-ish** (SPA shell) | **PASS 3/3** | The shell is the catch-all; the text file is distinct from it |
+| **2xx, anything else** | **0/3** | The site 200s arbitrary paths with non-HTML — a "real" file is indistinguishable from that catch-all |
+| **401 / 403 / 429 / 5xx** | **0/3** | A WAF or an error is not a verification |
+| **transport failure / deadline / malformed** | **0/3** | Cannot verify → no credit |
+
+Only a candidate that clears gates 1–2 pays for the probe, so the common case (no llms.txt → 404)
+costs no extra fetch. Note the consequence for the scorer's own site: score.seoryon.com scored 3/3
+under the old rule for a phantom file, and now scores it **earned** — it ships a real `text/plain`
+llms.txt as of 2026-07-17.
 
 **robots-ai mechanics.** Lowercase the whole file. For each bot in the list, match
 `user-agent:\s*<bot>\s*\n((?:[a-z-]+:.*\n?)+)`; within that captured block, search
@@ -94,7 +122,7 @@ filtered one. These two disagree on purpose; port both.
 |---|---|---|---|---|---|
 | Authority outbound links | 5 | >= 2 links to `.gov` / `.edu` / `.ac.uk` / `wikipedia.org` | `min(5, count)` | Cite 2+ authority sources. | CORRELATIONAL — "Cite Sources" +24.9% in the GEO paper (Aggarwal, KDD 2024) — on a **simulated gpt-3.5-turbo** engine, not production. |
 | Internal linking | 4 | `5 <= internal <= 50` | 4; else `2 if internal else 0` | 5-50 internal links. Below = orphan; above = link soup. | HEURISTIC |
-| Named author / byline | 5 | JSON-LD `author` on any node, **or** `\bby [a-z]+\s+[a-z]+\b\|written by\b\|author:` in the **first 3000 characters** of stripped text (lowercased) | 5 / 0 | Name a real author with a profile page. | HEURISTIC — E-E-A-T is Google quality-rater guidance, not a documented ranking input. |
+| Named author / byline | 5 | An **anchored** author, first match wins: JSON-LD `author` on any node → `<meta name="author">`/`article:author` → author/byline **markup** → a case-sensitive **"By ‹Name›"** dateline. Lowercase "by …" in prose never counts; ambiguity fails closed. Rewritten in 0.3.1 — see mechanics below. | 5 / 0 | Name a real author with a profile page — or leave it at zero; never fabricate one. | HEURISTIC — E-E-A-T is Google quality-rater guidance, not a documented ranking input. |
 | Outbound link density | 3 | `3 <= external <= 30` | 3; **else 1** (never 0) | Cite sources liberally (3-30 outbound). | CORRELATIONAL — same GEO-paper caveat. |
 | Quotes & citations markup | 3 | >= 1 `<blockquote>` or `<cite>` | 3 / 0 | Wrap quotes in `<blockquote>`. | CORRELATIONAL — "Quotation Addition" +27.8%, the **strongest single lever** in the GEO paper. Same simulated-engine caveat. |
 
@@ -102,6 +130,29 @@ filtered one. These two disagree on purpose; port both.
 `min(5, count)`. So a page with exactly 2 authority links **passes and scores 2/5**. Full marks
 need 5. `passed` and `points` genuinely disagree here.
 ⚠️ **`outbound-density` floor:** a page with **zero** outbound links scores **1**, not 0.
+
+**Named-author mechanics — rewritten in oryon-score 0.3.1 (2026-07-17, `b729858`), port these exactly.**
+The old rule lowercased the whole page and matched `by [a-z]+ [a-z]+` in the first 3000 characters,
+so ordinary prose scored a byline: roi.seoryon.com passed on *"…backed **by a public** poll…"* and
+score.seoryon.com on *"…if you block them — **by accident** or default…"* — both pages name no
+author. (`re.search` scans only `text[:3000]`, so the first in-window match flips the signal.) Credit
+an author from the **first** source that matches, in order, and fail closed on every ambiguity:
+
+1. **JSON-LD `author`** — any node carries a non-empty `author` (walk `@graph`).
+2. **`<meta name="author">`** (or `<meta property="article:author">`) with non-empty `content`.
+3. **Author/byline markup** — an element with `rel="author"`, `itemprop="author"`, or a `class`/`id`
+   matching `\b(author|byline)\b` **but not `authority`** — that contains a capitalized full name.
+   A "name" made only of UI words (`Read More`, `View All`) is rejected.
+4. **A visible "By ‹Name›" dateline** — a short block (**≤ 120 chars, never an `<h1>`–`<h6>`**) whose
+   text *starts with* a **case-sensitive** "By" followed by a capitalized multi-token name. The name
+   must end on a letter and may not be followed by a lowercase word or a possessive: **"By Jane
+   Smith" passes**, while "By Jane Smith's estimate…", a mid-sentence "…popularized by Rand Fishkin…",
+   and Title-Case headings like "By Popular Demand" **do not**.
+
+Case-sensitivity is the load-bearing change: a real byline names a person, so proper-noun
+capitalization is what separates it from a lowercase "by" in running prose. Every ambiguous case
+scores **0/5** — do not award the point and caveat it. This kit surfaced the false positive on
+roi.seoryon.com; upstream fixed it in 0.3.1 with `tests/test_byline_check.py`.
 
 ## Freshness — cap 10
 
@@ -153,4 +204,4 @@ Re-verify if any of these move:
 - llms.txt gets adopted by a major AI system, or Google reverses its 2026-06-15 position.
 - Any vendor ships, renames, or retires a crawler token in the `robots-ai` list.
 
-Last verified: 2026-07-16
+Last verified: 2026-07-17 (named-author mechanics re-ported from oryon-score 0.3.1 `b729858`; llms.txt mechanics from 0.3.0 `e0072b0`; the other 25 signals re-read against `score.py` the same day)

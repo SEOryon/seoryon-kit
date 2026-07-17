@@ -1,13 +1,14 @@
 # `/seoryon robots https://score.seoryon.com`
 
-Real output, run 2026-07-16. Target: SEOryon's own free scorer — the same page `/seoryon geo`
-gave an F. Its robots.txt turns out to be the best-configured thing about it. Its llms.txt
-does not exist, and the site's own homepage copy gives advice this command exists to refute.
+Real output, run 2026-07-17. Target: SEOryon's own free scorer — the same page `/seoryon geo`
+gave an F. Its robots.txt turns out to be the best-configured thing about it. As of today it
+ships a real llms.txt — correctly detected, and still not a search signal — and the site's own
+homepage copy gives advice this command exists to refute.
 
 ```
 # AI crawler access — https://score.seoryon.com
-Fetched https://score.seoryon.com/robots.txt · [200] 71b · 2026-07-16T20:47:26Z
-Probes: 18 UAs (17 bot tokens + 1 browser baseline) against https://score.seoryon.com · 2026-07-16T20:47:59Z
+Fetched https://score.seoryon.com/robots.txt · [200] 71b · 2026-07-17T14:40:02Z
+Probes: 18 UAs (17 bot tokens + 1 browser baseline) against https://score.seoryon.com · 2026-07-17T14:41:05Z
 Evidence: 25 [P] primary-doc · 8 [S] secondary · 2 [C] contested
 Posture: DEFAULT — block training, allow retrieval (not stated by the user; ran unattended)
 ```
@@ -35,7 +36,7 @@ to reconcile. The apex is a `cname.vercel-dns.com` alias.
 
 `robots.txt honored?` is the vendor's published contract, not an observation. `Your status` is
 the parse. `Live probe` is what the origin actually returned to a token-bearing UA at
-2026-07-16T20:47:59Z.
+2026-07-17T14:41:05Z.
 
 | Token | Operator | Function | robots.txt honored? | Your status | Live probe | Cost of blocking |
 |---|---|---|---|---|---|---|
@@ -262,50 +263,57 @@ and does nothing).
 
 ## 6. llms.txt
 
-**Absent. The 200 is a lie, and the site's own scorer is fooled by it.**
+**Present, and real this time — a `text/plain` file that survives the soft-404 control probe.**
 
-The brief for this run said score.seoryon.com has an llms.txt. `GET /llms.txt` does return
-`[200]`. It is not an llms.txt:
+The last run (2026-07-16) found no llms.txt here: `/llms.txt` returned a `200` that was just the
+SPA shell, byte-identical to the homepage and to a nonsense control path. As of today there is an
+actual file. A `200` still proves nothing on its own, so this is verified the way the skill now
+mandates — content-type, body shape, **and** a single-hop control probe:
 
 ```
 $ curl -sI https://score.seoryon.com/llms.txt
 HTTP/2 200
-content-type: text/html; charset=utf-8
-content-disposition: inline; filename="index.html"
-content-length: 24652
+content-type: text/plain; charset=utf-8
+content-disposition: inline; filename="llms.txt"
+content-length: 1163
 server: Vercel
 
 $ curl -sL https://score.seoryon.com/llms.txt | head -1
-<!doctype html>
+# Oryon AI Search Readiness Score
 ```
 
-It is the homepage. Vercel's SPA fallback serves `index.html` with a 200 for every unmatched
-path. Byte-identical, confirmed by hash — the phantom file, the homepage, and a nonsense control
-path I invented all return the same 24,652 bytes:
+`text/plain`, not `text/html`; opens with `# `, not `<`. The control probe — a nonsense path at
+the same origin, single hop, no redirects followed — exists to reveal what the catch-all does with
+a path that has *no* file behind it. Here it returns the HTML shell, so the fallback is HTML. A
+`text/plain` file cannot be that fallback:
 
 ```
-$ curl -sL .../llms.txt                              | shasum -a 256
-47deb097a3068b223683e5df8c0f852c854641291ba85e0d9d27cb79aa8749ad  -
-$ curl -sL .../definitely-not-a-real-file-xyz123.txt | shasum -a 256
-47deb097a3068b223683e5df8c0f852c854641291ba85e0d9d27cb79aa8749ad  -
-$ curl -sL .../                                      | shasum -a 256
-47deb097a3068b223683e5df8c0f852c854641291ba85e0d9d27cb79aa8749ad  -
+$ curl -sL .../llms.txt                                | shasum -a 256
+7d689168d66296961044bf1aa5531aa941d4203e8953a5df2cf6acb33f16bdbe   1,163 b  text/plain
+$ curl -sL .../                                         | shasum -a 256
+807d9d8d6d4bace125398645c031ed5463a5141e34e7eb33b37893bced836887  24,664 b  text/html
+$ curl -sL .../oryon-soft404-probe-do-not-create.txt   | shasum -a 256
+807d9d8d6d4bace125398645c031ed5463a5141e34e7eb33b37893bced836887  24,664 b  text/html
 ```
 
-`/llms-full.txt` returns the same 24,652 bytes. So does anything else you ask for.
-`/sitemap.xml` is real (`[200] 1155b application/xml`) — the fallback only catches misses.
+The homepage and the control path still share a hash — the SPA catch-all is exactly where it has
+always been, HTML-shelling every miss. But `/llms.txt` no longer collapses into it: different bytes,
+`text/plain`, 1,163 not 24,664. Distinct handler classes, which is exactly the verdict the skill's
+matrix records as a pass — a 2xx HTML-shell control confirms the fallback's shape, and the text file
+is real precisely *because* it doesn't share that shape. (Last run all three hashes were identical
+and the file was a phantom; that is the line this fix moved.) `/llms-full.txt` still returns the
+24,664-byte shell — a community convention, not in the spec, and nothing here serves one.
+`/sitemap.xml` is real, `[200] 1155b application/xml`.
 
-**`/seoryon geo` scores this site's llms.txt as a pass, worth 3/3.** The signal's predicate is
-`GET /llms.txt` → 200 **and** body length > 50 ([`signals.md:27`](../skills/seoryon-geo/references/signals.md)).
-A 200 carrying 24,652 bytes of HTML satisfies both. **This is a false pass on the tool's own
-site**, and it is not specific to SEOryon — every SPA on Vercel, Netlify, or any host with a
-catch-all rewrite will pass this check while having no llms.txt at all. Given that Ahrefs found
-the largest category of llms.txt requests is SEO audit tools at 21.7% [P], a meaningful share of
-llms.txt "adoption" in the wild is plausibly tools checking a status code against a fallback.
-The fix is a content-type and body-shape assertion, not a 200.
+**`/seoryon geo` now scores this llms.txt as an *earned* 3/3.** oryon-score 0.3.0 rewrote the
+predicate this run (`e0072b0`): the old `200 AND len > 50` — which passed on that SPA shell for a
+file that never existed — is gone, replaced by text-content gates plus this control probe, with
+every ambiguity failing closed. See the geo skill's `references/signals.md` for the full verdict
+matrix. The point that used to be phantom is now paid by a file that exists. That is the correct
+outcome, and it is the one the fix produced.
 
-**The verdict you actually want, now that the file doesn't exist: don't create it.**
-**Skip it — this is not a search signal.** [CONTESTED]
+**A real file existing does not make llms.txt a search signal.** This is the part that does not
+change with a `200`:
 
 - Ahrefs, 137k domains: **97% of llms.txt files received zero AI-bot requests** in May 2026. The
   largest category that *did* fire was SEO audit tools at 21.7%. AI retrieval bots: 1.1%. [P]
@@ -316,24 +324,17 @@ The fix is a content-type and body-shape assertion, not a 200.
   meta tag and calls it purely speculative. [S]
 - **No major AI vendor has committed to consuming third-party llms.txt in production.** [C]
 
-**But the 3 points are real, and I'm not going to pretend otherwise.** oryon-score weights
-llms.txt at 3/100 and score.seoryon.com is currently collecting them on a file that doesn't
-exist. If you fix the fallback so `/llms.txt` 404s honestly, the site's own score drops 3 points.
-That is the correct outcome and it is the one I'd take: 3 points in a model that is in parity
-with the web tool is not a reason to keep a false positive on your own property.
-
-**The case for shipping one anyway is narrow and this site half-qualifies.** llms.txt genuinely
-earns its keep for dev-docs distribution to IDE agents and in-product assistants — Anthropic
-ships one for its own docs on exactly that basis [P]. score.seoryon.com is a marketing page, not
-documentation, so the answer for *this* URL is no. `github.com/SEOryon/oryon-score` is the part
-of this product an IDE agent would actually read, and that is GitHub's surface, not this host's.
-
-Note also: `llms-full.txt` is **not in the llms.txt spec**. It is a community convention. Any
-tool telling you it's spec-defined is wrong.
+So the honest read for a publisher property is unchanged: **skip it — this is not a search
+signal** [CONTESTED]. What changed for *this* host is narrow and defensible. llms.txt earns its
+keep for one thing — dev-docs distribution to IDE agents and in-product assistants, the basis on
+which Anthropic ships one for its own docs [P]. score.seoryon.com is the front door of an
+open-source scorer, and the file it now serves is exactly that: a pointer to the docs, the source,
+and the pip package. That is the one use case where shipping one is right, and it is why the file
+here reads as documentation rather than marketing. It still will not move a ranking.
 
 ### The site's own copy contradicts this report
 
-Fetched from the homepage at 2026-07-16T20:48Z, verbatim:
+Fetched from the homepage at 2026-07-17T14:37Z, verbatim:
 
 > "GPTBot, ClaudeBot, PerplexityBot, Google-Extended, and CCBot all read your robots.txt. If you
 > block them — by accident or default — you're invisible to the answer. A simple llms.txt at your
@@ -350,7 +351,9 @@ Three problems, and this is the tool's own marketing page:
    it cannot make you invisible to anything. AI Overviews ride `Googlebot` — which the copy never
    mentions, and which is the only token whose blocking would actually make this claim true.
 3. **"A simple llms.txt at your site root helps them prioritize"** is the exact CONTESTED framing
-   above, asserted as fact, on a site that does not have one.
+   above, asserted as fact. The site now has one (§6) — which makes the sentence true about the
+   file's existence and still unsupported about its effect. No AI vendor has documented "prioritizing"
+   anything because of an llms.txt; having a real one changes nothing about that.
 
 The list also omits every bot whose blocking genuinely removes you from AI answers:
 `OAI-SearchBot`, `Claude-SearchBot`, `Claude-User`, `DuckAssistBot`, `meta-webindexer`,
@@ -399,12 +402,16 @@ because a repo that hides its own bugs has no standing to lecture anyone about h
 > spent them and found nothing. That is what a negative result looks like, and shipping it is the
 > point: a check that only ever gets published when it fires is a check you cannot calibrate.
 
-> **The llms.txt false pass is the real finding, and it was free.** It came from `curl -I`, not
-> from the audit logic. `content-type: text/html` on a `.txt` path is a one-line assertion that
-> `/seoryon geo`'s 3-point llms.txt signal does not make, and its absence causes the tool to award
-> itself points for a file that has never existed. Filed against
+> **The llms.txt false pass was the real finding on the last run, and it was free.** It came from
+> `curl -I`, not from the audit logic: `content-type: text/html` on a `.txt` path was a one-line
+> assertion that `/seoryon geo`'s 3-point signal did not make, so the tool awarded itself points
+> for a file that had never existed. Filed against
 > [SEOryon/oryon-score](https://github.com/SEOryon/oryon-score) alongside the brotli bug from the
-> `geo` run. Two self-inflicted findings on two runs against the same URL.
+> `geo` run — two self-inflicted findings on two runs against the same URL, and **both are fixed as
+> of 2026-07-17.** oryon-score 0.3.0 (`e0072b0`) now makes exactly that content-type-plus-control-probe
+> assertion, and score.seoryon.com added a real `text/plain` llms.txt in the same deploy, so the
+> point it collects today is earned. The check that caught the phantom is now the check that
+> confirms the file.
 
 SEOryon re-runs this across every host you own and tells you when a CDN starts 403ing ClaudeBot.
 

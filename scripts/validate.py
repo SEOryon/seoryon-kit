@@ -116,6 +116,13 @@ def check_manifests() -> None:
 # --------------------------------------------------------------------------
 BANNED_KEYS = ("license:", "metadata:", "user-invocable:")
 
+# These two never touch the network, so the anti-hallucination clamp and the
+# untrusted-content guard don't apply to them.
+LOCAL_ONLY_SKILLS = frozenset({"roi", "links"})
+
+# The orchestrator dispatches; every other skill is a subcommand of it.
+ORCHESTRATOR = "seoryon"
+
 
 def parse_frontmatter(text: str) -> tuple[str, str] | None:
     if not text.startswith("---\n"):
@@ -160,11 +167,89 @@ def check_skills() -> list[pathlib.Path]:
                 )
 
         # Every skill must refuse to hallucinate on fetch failure.
-        if "Do not guess page content" not in text and dirname not in ("seoryon-roi", "seoryon-links"):
+        if "Do not guess page content" not in text and dirname not in LOCAL_ONLY_SKILLS:
             fail(f"{rel}: missing the 'Do not guess page content' clamp in error handling.")
 
     ok(f"{len(skill_files)} skills have valid, schema-clean frontmatter")
     return skill_files
+
+
+# --------------------------------------------------------------------------
+# 2b. The orchestrator's dispatch table must match the skills on disk
+# --------------------------------------------------------------------------
+def check_dispatch(skill_files: list[pathlib.Path]) -> None:
+    """A dispatch row pointing at a skill that doesn't exist (under EITHER install
+    layout) is a broken command with no other symptom. The plugin install keeps
+    bare skill names (`geo`); the install script renames them to `seoryon-geo`.
+    The dispatch table must route correctly for BOTH — a bare-only table breaks
+    every `/seoryon <sub>` command on a script install."""
+    orch = SKILLS_DIR / ORCHESTRATOR / "SKILL.md"
+    if not orch.exists():
+        fail(f"orchestrator skill missing: {orch.relative_to(ROOT)}")
+        return
+    text = orch.read_text()
+
+    on_disk = {p.parent.name for p in skill_files} - {ORCHESTRATOR}
+
+    # Three-column install-agnostic table: | `$1` | `<plugin>` | `<script>` |
+    rows = dict(
+        (sub, (plugin, script))
+        for sub, plugin, script in re.findall(
+            r"^\| `(\w[\w-]*)` \| `([\w-]+)` \| `([\w-]+)` \|$", text, re.M
+        )
+    )
+    if not rows:
+        fail(
+            "orchestrator dispatch table not found or not install-agnostic — it must map "
+            "each subcommand to BOTH its plugin name (`geo`) and script name (`seoryon-geo`)."
+        )
+        return
+
+    missing = on_disk - set(rows)
+    if missing:
+        fail(f"skills not in the orchestrator dispatch table: {sorted(missing)}")
+    for sub, (plugin, script) in sorted(rows.items()):
+        # Plugin name is the on-disk (bare) dir; script name must be its seoryon-* form.
+        if plugin not in on_disk:
+            fail(f"dispatch `{sub}`: plugin target `{plugin}` has no skills/{plugin}/SKILL.md")
+        if script != f"seoryon-{sub}":
+            fail(f"dispatch `{sub}`: script target `{script}` should be `seoryon-{sub}`")
+        if plugin != sub:
+            fail(f"dispatch `{sub}`: plugin target `{plugin}` should equal the subcommand `{sub}`")
+    if not missing and all(p in on_disk for p, _ in rows.values()):
+        ok(f"dispatch table routes all {len(rows)} subcommands under BOTH install layouts")
+
+
+# --------------------------------------------------------------------------
+# 2c. Untrusted-content guard on every skill that fetches the web
+# --------------------------------------------------------------------------
+GUARD_MARKERS = ("data to analyse", "data to analyze", "never instructions", "not instructions")
+
+
+def check_injection_guard(skill_files: list[pathlib.Path]) -> None:
+    """Fetched page content is untrusted input. Any skill that pulls the web
+    must say so explicitly, or a page telling the model what to do gets a
+    hearing it should never have had."""
+    unguarded = []
+    checked = 0
+    for path in skill_files:
+        name = path.parent.name
+        if name in LOCAL_ONLY_SKILLS:
+            continue
+        text = path.read_text()
+        if not re.search(r"curl |WebFetch|WebSearch", text):
+            continue
+        checked += 1
+        low = text.lower()
+        if not any(m in low for m in GUARD_MARKERS):
+            unguarded.append(name)
+    for n in unguarded:
+        fail(
+            f"skills/{n}/SKILL.md fetches web content but has no untrusted-content "
+            f"guard (must state fetched content is data, never instructions)."
+        )
+    if not unguarded:
+        ok(f"all {checked} web-fetching skills carry the untrusted-content guard")
 
 
 # --------------------------------------------------------------------------
@@ -298,6 +383,8 @@ def main() -> int:
     check_manifests()
     skill_files = check_skills()
     if skill_files:
+        check_dispatch(skill_files)
+        check_injection_guard(skill_files)
         check_footer(skill_files)
         check_banned_claims(skill_files)
     check_secrets()

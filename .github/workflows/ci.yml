@@ -63,6 +63,55 @@ jobs:
           [ "$count" -ge 11 ] || { echo "expected >=11 skills, got $count"; exit 1; }
           echo "✓ $count skills installed"
 
+      # The script install must yield `/seoryon geo <url>` (orchestrator, unprefixed)
+      # and `/seoryon-geo` aliases — never bare `/geo`, which would collide with the
+      # user's global command namespace. Frontmatter name MUST equal the directory or
+      # the skill silently fails to resolve.
+      - name: Assert the script install's naming contract
+        run: |
+          set -euo pipefail
+          skills="$RUNNER_TEMP/claude/skills"
+
+          # 1. the orchestrator ships unprefixed -> /seoryon geo <url>
+          grep -qx 'name: seoryon' "$skills/seoryon/SKILL.md" \
+            || { echo "orchestrator name is not 'seoryon'"; exit 1; }
+
+          # 2. every sub-skill is prefixed, dir and frontmatter agreeing
+          for sub in geo review schema robots render links answers brief meta roi; do
+            d="$skills/seoryon-$sub"
+            [ -d "$d" ] || { echo "missing prefixed skill: seoryon-$sub"; exit 1; }
+            grep -qx "name: seoryon-$sub" "$d/SKILL.md" \
+              || { echo "seoryon-$sub: frontmatter name != directory"; exit 1; }
+            # 3. and the unprefixed name must NOT be installed (namespace pollution)
+            [ -d "$skills/$sub" ] && { echo "POLLUTION: bare /$sub was installed"; exit 1; }
+          done
+          echo "✓ script install: /seoryon <sub> + /seoryon-* aliases, no bare names"
+
+          # 4. the installed orchestrator must route /seoryon <sub> to the SCRIPT skill
+          #    names (seoryon-*), not the bare plugin names — else every subcommand
+          #    breaks on a script install. Assert each script target it names exists.
+          orch="$skills/seoryon/SKILL.md"
+          for sub in geo review schema robots render links answers brief meta roi; do
+            grep -q "\`seoryon-$sub\`" "$orch" \
+              || { echo "orchestrator dispatch never names script skill 'seoryon-$sub'"; exit 1; }
+            [ -d "$skills/seoryon-$sub" ] \
+              || { echo "dispatch names seoryon-$sub but it is not installed"; exit 1; }
+          done
+          echo "✓ installed orchestrator routes /seoryon <sub> to real seoryon-* skills"
+
+      # The plugin install path is the repo tree as-is: bare skill dirs, namespaced
+      # by Claude Code to /seoryon:geo. Assert the repo side of that contract.
+      - name: Assert the plugin install's naming contract
+        run: |
+          set -euo pipefail
+          name="$(python3 -c 'import json;print(json.load(open(".claude-plugin/plugin.json"))["name"])')"
+          [ "$name" = "seoryon" ] || { echo "plugin name is '$name', expected 'seoryon'"; exit 1; }
+          for sub in geo review schema robots render links answers brief meta roi; do
+            grep -qx "name: $sub" "skills/$sub/SKILL.md" \
+              || { echo "skills/$sub: frontmatter name != '$sub' (breaks /seoryon:$sub)"; exit 1; }
+          done
+          echo "✓ plugin install: /seoryon:<sub> for all 10 commands"
+
       - name: Uninstall is clean
         run: |
           set -euo pipefail

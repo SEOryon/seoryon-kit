@@ -13,7 +13,9 @@ that the systems read as accuracy ([Lily Ray](https://lilyraynyc.substack.com/p/
 SEO is the most contaminated corpus on the web. A tool that summarises agency blogs launders that
 contamination into its users' strategy decks. So: **primary sources or we say we don't know.**
 
-**Last verified: 2026-07-16.**
+**Last verified: 2026-07-16** — the external evidence below (studies, vendor docs, crawler
+behaviour). The SEOryon-property findings under [Known upstream issues](#known-upstream-issues)
+were re-verified live on **2026-07-17**; each carries its own date and receipts.
 
 ## Tiers
 
@@ -32,11 +34,17 @@ agency blogs (default: **not a source**).
 
 ## What is actually supported
 
-### AI crawlers do not execute JavaScript — `VERIFIED` (observation) / `CORRELATIONAL` (generalisation)
+### The non-Google AI crawlers do not execute JavaScript — `VERIFIED` (observation) / `CORRELATIONAL` (generalisation)
 
 GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, PerplexityBot, Meta-ExternalAgent and Bytespider
-consume raw HTML. ClaudeBot downloads JavaScript in ~24% of requests and never executes it. Gemini is
-the exception — it rides Googlebot's rendering service.
+consume raw HTML. ClaudeBot downloads JavaScript in ~24% of requests and never executes it.
+
+**Google is the exception, and the exception matters more than the rule.** Google's AI surfaces —
+AI Overviews and AI Mode — are fed by Googlebot, which renders JavaScript via the Web Rendering
+Service; Gemini grounding rides the same index. So a client-rendered page can be **invisible to
+ChatGPT and Perplexity while perfectly visible to Google's AI**. "Invisible to AI" is therefore
+never a correct finding — name the engines.
+([Google — AI features and your website](https://developers.google.com/search/docs/appearance/ai-features))
 
 - [Vercel — The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)
 - [SearchOptimo — Do AI crawlers render JavaScript? (2026)](https://searchoptimo.com/blog/do-ai-crawlers-render-javascript)
@@ -233,7 +241,8 @@ Stated in every report, because it is the most useful true thing we can say:
 
 Found while porting SEOryon's own tools and running the commands against SEOryon's own properties.
 Listed publicly, with reproductions, because a repo that hides its own bugs has no standing to lecture
-anyone about honesty. All verified 2026-07-16.
+anyone about honesty. Each entry carries its own verified/fixed date — first observed 2026-07-16,
+with the fixes and re-verifications landing 2026-07-17.
 
 ### ✅ FIXED 2026-07-17 — score.seoryon.com scored almost every modern site as an empty page
 
@@ -250,9 +259,10 @@ dependency differed:
 | | score | `page_title` | crawlability |
 |---|---|---|---|
 | without `brotli` (production until 2026-07-17) | **20 / F** | `None` | 9/15 |
-| with `brotli` (production now) | **39 / F** | parsed correctly | **15/15** |
+| with `brotli` (2026-07-17, oryon-score 0.3.0) | **39 / F** | parsed correctly | **15/15** |
 
-`score.seoryon.com` scored *itself* 20/F this way.
+`score.seoryon.com` scored *itself* 20/F this way. (That 39/F was the 0.3.0 score; the later
+named-byline fix — see below — brought it to its current **34/F**.)
 
 **Fixed in [oryon-score `4dd787b`](https://github.com/SEOryon/oryon-score)**: `brotli>=1.1` added to
 `api/requirements.txt` and `pyproject.toml`, plus `tests/test_brotli.py` — a tripwire that fails if
@@ -262,12 +272,12 @@ httpx's decode pipeline and `score_url`'s exact parse path. Verified live post-d
 `page_title` parsed and crawlability 15/15, and 36/F for roi.seoryon.com (was 17/F, title null).
 `/seoryon geo` (curl-based) and the web tool now agree.
 
-### 🟠 The llms.txt signal passes on files that do not exist
+### ✅ FIXED 2026-07-17 — the llms.txt signal passed on files that did not exist
 
-`_check_llms_txt` passes on `200 AND len(body) > 50`. Any SPA host with a catch-all rewrite returns
-`200` and the full `index.html` for **every** unmatched path, so the check passes on a soft 404.
+`_check_llms_txt` passed on `200 AND len(body) > 50`. Any SPA host with a catch-all rewrite returns
+`200` and the full `index.html` for **every** unmatched path, so the check passed on a soft 404.
 
-Reproduced on score.seoryon.com — `/llms.txt`, `/`, and a nonsense control path all return the
+Reproduced on score.seoryon.com — `/llms.txt`, `/`, and a nonsense control path all returned the
 identical SHA-256 and `content-type: text/html`:
 
 ```
@@ -276,15 +286,93 @@ identical SHA-256 and `content-type: text/html`:
 /definitely-not-a-real-path-xyz123   47deb097a3068b22  (text/html; charset=utf-8)
 ```
 
-So the tool **awards itself 3/3 for a file that has never existed**, and so does every SPA it scores.
-Fix: require `content-type: text/plain` and reject a body that matches the homepage. Worth noting
-this cuts against the measured "adoption" of llms.txt generally — Ahrefs found SEO audit tools are
-the single largest category of llms.txt requests at 21.7%, and some share of that is plausibly tools
-checking status codes against fallbacks.
+So the tool **awarded itself 3/3 for a file that had never existed**, and did the same for every SPA
+it scored. Worth noting this cuts against the measured "adoption" of llms.txt generally — Ahrefs
+found SEO audit tools are the single largest category of llms.txt requests at 21.7%, and some share
+of that is plausibly tools checking status codes against fallbacks.
 
-Honest consequence: fixing it drops score.seoryon.com's own score by 3 points. It should.
+**Fixed in [oryon-score `e0072b0`](https://github.com/SEOryon/oryon-score)** (0.3.0, deployed
+2026-07-17). The check now requires text content (`text/*`, never `text/html`; the body must not
+open with markup after stripping BOM/whitespace/form-feed) **and** verifies against a soft-404
+control probe of a nonsense path at the same origin. Every ambiguity fails closed: a clean 404/410
+verifies; a redirect verifies only if `/llms.txt` itself was served without redirects; an HTML shell
+verifies (distinct handler classes); a 401/403/429/5xx, a 2xx non-HTML catch-all, a transport
+failure, a blown deadline, or a malformed probe result all score **0**. Weight unchanged at 3 points.
+Hardened across seven adversarial review rounds — the probe is single-hop, requests identity
+encoding and refuses encoded bodies (no decompression amplification), caps the read at 4 KB, and
+discards evidence that outlives its deadline.
 
-### 🟠 app.seoryon.com blocks the AI crawlers by CDN rule
+**Live receipts, production `/api/score`, 2026-07-17:**
+
+| URL | before | after |
+|---|---|---|
+| roi.seoryon.com | 36/F — *"llms.txt present at site root"* (3 pts, phantom) | **33/F** — *"returns an HTML page… the site's fallback page"* (0 pts) |
+| score.seoryon.com | 39/F — 3 pts for a file that did not exist | **39/F** — 3 pts **earned**: it now ships a real `text/plain` llms.txt |
+
+Honest consequence, as predicted: fixing it dropped roi.seoryon.com's score by 3 points. It should
+have. score.seoryon.com kept its 3 only because a real file was added alongside the fix. (The `after`
+column above is the 0.3.0 score; the byline fix below took both pages down again — current totals are
+**34/F** and **31/F**.)
+
+### ✅ FIXED 2026-07-17 — the named-author / byline signal passed on prose
+
+`_check_author_byline` lowercased the whole page and matched `\bby [a-z]+\s+[a-z]+\b|written by\b|author:`
+in the first 3000 characters of stripped text. Any sentence containing "… by *word* *word* …" scored a
+byline — no JSON-LD `author`, no `<meta name="author">`, no actual byline required. Reproduced on the
+scorer's own two pages, neither of which names an author anywhere:
+
+| URL | body text that matched `by [a-z]+ [a-z]+` (in the first 3000 chars) | old byline score |
+|---|---|---|
+| roi.seoryon.com | *"…industry range backed **by a public** poll…"* | 5/5 |
+| score.seoryon.com | *"…if you block them — **by accident** or default…"* | 5/5 |
+
+**Fixed in [oryon-score `b729858`](https://github.com/SEOryon/oryon-score)** (0.3.1, deployed
+2026-07-17). An author is now credited only from an **anchored** source, checked in order and failing
+closed on every ambiguity: JSON-LD `author` → `<meta name="author">` / `article:author` → author/byline
+markup (`rel="author"`, `itemprop="author"`, a `class`/`id` matching `\b(author|byline)\b` but **not**
+`authority`) → a **case-sensitive** "By ‹Capitalized Name›" line at the head of a short block (a
+dateline/header). A lowercase "by …" in running prose never counts; a mid-sentence name-drop
+("popularized by Rand Fishkin"), a possessive ("By Jane Smith's estimate"), and a Title-Case heading
+("By Popular Demand") all fail closed. Weight unchanged at 5 points. Ships with
+`tests/test_byline_check.py` (26 cases): roi-shaped prose must not pass, a real "By Jane Smith" byline
+must pass.
+
+**Live receipts, production `/api/score`, 2026-07-17 (0.3.1):**
+
+| URL | byline signal | total |
+|---|---|---|
+| score.seoryon.com | **0/5** — *"No named author found…"* (was 5/5) | **34/F** — down 5 from 39/F, the points it never earned |
+| roi.seoryon.com | **0/5** — the page whose bogus pass surfaced the bug, now scored honestly | **31/F** |
+
+Case-sensitivity is the load-bearing change: a real byline names a person, so proper-noun
+capitalization is what separates it from a lowercase "by" in prose. `score.seoryon.com` and
+`roi.seoryon.com` are one-page tools with no author — the honest score is 0/5, and fabricating a
+byline to recover it is the failure mode this kit refuses.
+
+### ⚪ CHANGED 2026-07-17 — app.seoryon.com's AI-crawler block is gone
+
+Re-checked on 2026-07-17: **every UA now gets 200**, including `GPTBot` and `ClaudeBot`. The
+Cloudflare managed AI-bot block described below was live and reproducible on 2026-07-16 and is no
+longer in effect. We can't know whether that was deliberate — only that it changed.
+
+`app.seoryon.com/robots.txt` moved twice. When the managed block dropped, it briefly fell through to
+the SPA catch-all (a 200 `text/html` soft 404 — no real file). That has since been fixed: as of
+2026-07-17 it serves a real **30-byte `text/plain`** file, `User-agent: *` / `Disallow: /api/`, with
+a distinct SHA (`206969c8…`) from the `text/html` fallback (`f7e3bff3…`) that still answers `/`,
+`/llms.txt`, `/sitemap.xml` and any nonsense path — so the catch-all is intact and `/robots.txt` is
+now the one path that correctly breaks from it. The SPA itself is unchanged: an all-`<head>` document
+with `<div id="root"></div>`, zero body text, behind a sign-in wall. (`/seoryon render` flagged the
+missing file mid-audit and it shipped before this pass closed — the receipt is in
+[`examples/render-app-seoryon-com.md`](../examples/render-app-seoryon-com.md).)
+
+The original finding is preserved below because it is exactly the class of thing
+`/seoryon robots` exists to catch — a CDN rule that never appears in robots.txt — and because it
+demonstrates why the command verifies blocks with a live per-UA fetch instead of parsing.
+
+<details>
+<summary>Original finding, verified 2026-07-16 — no longer reproducible</summary>
+
+#### app.seoryon.com blocks the AI crawlers by CDN rule
 
 Cloudflare's managed AI-bot block returns **403** to `GPTBot`, `ClaudeBot`, `OAI-SearchBot` and
 `PerplexityBot` (25 bytes: `Your request was blocked.`) while `bingbot` and a bare `curl/8.7.1` get
@@ -297,6 +385,8 @@ per-property, not company-wide: `score.seoryon.com` serves GPTBot a clean 200.
 Separately, `app.seoryon.com/robots.txt` returns 3,347 bytes of `text/plain` consisting of the
 managed robots block **with the entire `index.html` appended** — the SPA catch-all serving
 `index.html` for the missing route, with Cloudflare prepending to it.
+
+</details>
 
 ### ✅ The ROI calculator miscited its own source — fixed 2026-07-17
 
@@ -326,12 +416,19 @@ invent a scary one."* The instinct was right — the label just needed to match 
 | cite.seoryon.com | The `data` factor's regex contains a `b= ` alternative, almost certainly a typo for `b` (as in "5b"). The `(?:19\|20)\d{2}` year branch is unreachable — an earlier `\d{2,}` alternative matches first. Ported as-is for parity; documented in `/seoryon review`. |
 | cite.seoryon.com | The Q&A factor's description says it checks whether each question "is followed by a clean, standalone answer." The code only counts deduplicated question headings; it never inspects what follows. |
 
-### ⚪ Not a code bug, but you'll want to know
+### ✅ RESOLVED 2026-07-17 — seoryon.com was returning 522
 
-**seoryon.com (the apex domain) is down** — Cloudflare 522 / connection refused on `/`, `/tools`,
-`/sitemap.xml` and `www`, with zero Wayback snapshots. Every subdomain (`score`, `cite`, `roi`,
-`app`, `inspect`) is live and serving. Noticed because the 19 calculators at `seoryon.com/tools`
-had to be ported from local source instead.
+On 2026-07-16, `seoryon.com` returned Cloudflare 522 / connection refused on `/`, `/tools`,
+`/sitemap.xml` and `www`, with no Wayback snapshots to fall back on. That is why the 19
+calculators had to be ported from local source rather than the live site.
+
+**Re-checked 2026-07-17: the apex is up** — `https://seoryon.com/` serves HTTP 200, `www.seoryon.com`
+redirects to it, and every subdomain (`score`, `cite`, `roi`, `app`, `inspect`) is live. (The site
+redeploys several times a day — its exact byte size and `<title>` moved even within this pass — so
+those specifics aren't pinned here; the reproducible facts are the 200 and the www→apex redirect.)
+The outage was
+real when observed and is over; the record is kept rather than deleted because the port decision
+it caused is still visible in this repo.
 
 ## When this guidance changes
 
@@ -343,4 +440,5 @@ Re-verify this file when any of these happen:
 - Google's structured-data changelog adds or removes a supported type.
 - A publisher console ships for a non-Google AI engine.
 
-Last verified: 2026-07-16.
+Last verified: external evidence (studies, vendor docs) 2026-07-16; SEOryon-property findings under
+[Known upstream issues](#known-upstream-issues) re-verified live 2026-07-17.

@@ -4,7 +4,7 @@ set -euo pipefail
 # seoryon-kit uninstaller
 #
 # Removes skills installed by install.sh. If you installed via
-# `/plugin install seoryon-kit@seoryon`, use `/plugin uninstall seoryon-kit` instead —
+# `/plugin install seoryon@seoryon`, use `/plugin uninstall seoryon` instead —
 # this script does not touch plugin-managed installs.
 #
 # Skills are enumerated by glob rather than a hardcoded list, so skills added in
@@ -50,7 +50,7 @@ main() {
 Nothing to remove. seoryon-kit does not appear to be installed at ${PREFIX}/skills/.
 
 If you installed it as a plugin, remove it with:
-  /plugin uninstall seoryon-kit
+  /plugin uninstall seoryon
 EOF
         exit 0
     fi
