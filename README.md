@@ -187,8 +187,9 @@ work at scale, Screaming Frog is purpose-built and this doesn't try to replace i
 - [Claude Code](https://claude.com/claude-code) (built with v2.1.183)
 - `curl` and `git` for everything
 - `python3` for one step of `render` (raw-HTML→text extraction) and `node` for `review`'s
-  citability score (the JS port of cite.seoryon.com) — both ship with macOS and are standard on
-  Linux; the other eight commands need neither
+  citability score (the JS port of cite.seoryon.com) — both ship with macOS and are standard on Linux
+- `geo`'s highest-fidelity counting path optionally uses `python3` + `beautifulsoup4` (auto-installed
+  if missing) to match the scorer's own parser exactly; its documented grep-only path needs just `curl`
 - No API keys, no accounts, no paid services, no build step
 
 `curl` is required rather than preferred: Claude Code's web fetch converts pages to markdown, which
